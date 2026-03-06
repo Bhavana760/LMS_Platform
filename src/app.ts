@@ -9,6 +9,8 @@ import healthRoutes from './modules/health/health.routes';
 import authRoutes from './modules/auth/auth.routes';
 import subjectRoutes from './modules/subject/subject.routes';
 import enrollmentRoutes from './modules/enrollment/enrollment.routes';
+import statsRoutes from './modules/stats/stats.routes';
+import reviewRoutes from './modules/review/review.routes';
 
 const app: Application = express();
 
@@ -32,6 +34,8 @@ app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/subjects', subjectRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
+app.use('/api/stats', statsRoutes);
+app.use('/api/reviews', reviewRoutes);
 
 // Error Handling
 app.use(errorHandler);

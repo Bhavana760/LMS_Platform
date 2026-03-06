@@ -4,7 +4,10 @@ import { SubjectService } from './subject.service';
 export class SubjectController {
     static async createSubject(req: Request, res: Response, next: NextFunction) {
         try {
-            const subject = await SubjectService.createSubject(req.body);
+            const subject = await SubjectService.createSubject({
+                ...req.body,
+                instructor_id: req.user!.id,
+            });
             res.status(201).json({
                 status: 'success',
                 data: { subject },
@@ -16,11 +19,10 @@ export class SubjectController {
 
     static async getAllSubjects(req: Request, res: Response, next: NextFunction) {
         try {
-            const subjects = await SubjectService.getAllSubjects();
+            const result = await SubjectService.getAllSubjects(req.query as any);
             res.status(200).json({
                 status: 'success',
-                results: subjects.length,
-                data: { subjects },
+                ...result,
             });
         } catch (error) {
             next(error);

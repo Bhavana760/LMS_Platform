@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,31 +7,49 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  STUDENT
-  ADMIN
-}
-
 model User {
-  id            String          @id @default(cuid())
-  email         String          @unique
-  password_hash String
-  role          Role            @default(STUDENT)
-  created_at    DateTime        @default(now())
-  
+  id             String          @id @default(cuid())
+  email          String          @unique
+  password_hash  String
+  role           Role            @default(STUDENT)
+  created_at     DateTime        @default(now())
   enrollments    Enrollment[]
-  video_progress VideoProgress[]
   refresh_tokens RefreshToken[]
+  reviews        Review[]
+  courses        Subject[]       @relation("InstructorCourses")
+  video_progress VideoProgress[]
 }
 
 model Subject {
-  id          String    @id @default(cuid())
-  title       String
-  description String?   @db.Text
-  created_at  DateTime  @default(now())
-  
-  sections    Section[]
-  enrollments Enrollment[]
+  id            String       @id @default(cuid())
+  title         String
+  description   String?      @db.Text
+  created_at    DateTime     @default(now())
+  category      String?
+  instructor_id String
+  is_published  Boolean      @default(false)
+  thumbnail_url String?
+  enrollments   Enrollment[]
+  reviews       Review[]
+  sections      Section[]
+  instructor    User         @relation("InstructorCourses", fields: [instructor_id], references: [id])
+
+  @@index([instructor_id], map: "Subject_instructor_id_fkey")
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  user_id    String
+  subject_id String
+  rating     Int      @default(5)
+  comment    String?  @db.Text
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  subject    Subject  @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, subject_id])
+  @@index([subject_id])
 }
 
 model Section {
@@ -43,26 +58,24 @@ model Section {
   title       String
   order_index Int
   created_at  DateTime @default(now())
-  
-  subject Subject @relation(fields: [subject_id], references: [id], onDelete: Cascade)
-  videos  Video[]
+  subject     Subject  @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  videos      Video[]
 
   @@unique([subject_id, order_index])
   @@index([subject_id])
 }
 
 model Video {
-  id               String   @id @default(cuid())
+  id               String          @id @default(cuid())
   section_id       String
   title            String
-  description      String?  @db.Text
+  description      String?         @db.Text
   video_url        String
   duration_seconds Int
   order_index      Int
-  created_at       DateTime @default(now())
-  
-  section        Section         @relation(fields: [section_id], references: [id], onDelete: Cascade)
-  video_progress VideoProgress[]
+  created_at       DateTime        @default(now())
+  section          Section         @relation(fields: [section_id], references: [id], onDelete: Cascade)
+  video_progress   VideoProgress[]
 
   @@unique([section_id, order_index])
   @@index([section_id])
@@ -73,27 +86,28 @@ model Enrollment {
   user_id     String
   subject_id  String
   enrolled_at DateTime @default(now())
-  
-  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  subject     Subject  @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([user_id, subject_id])
   @@index([user_id])
+  @@index([subject_id], map: "Enrollment_subject_id_fkey")
 }
 
 model VideoProgress {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   user_id         String
   video_id        String
-  watched_seconds Int      @default(0)
-  completed       Boolean  @default(false)
-  updated_at      DateTime @updatedAt
-  
-  user  User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  video Video @relation(fields: [video_id], references: [id], onDelete: Cascade)
+  watched_seconds Int       @default(0)
+  updated_at      DateTime  @updatedAt
+  completed_at    DateTime?
+  is_completed    Boolean   @default(false)
+  user            User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  video           Video     @relation(fields: [video_id], references: [id], onDelete: Cascade)
 
   @@unique([user_id, video_id])
   @@index([user_id])
+  @@index([video_id], map: "VideoProgress_video_id_fkey")
 }
 
 model RefreshToken {
@@ -102,6 +116,13 @@ model RefreshToken {
   token_hash String   @db.VarChar(512)
   expires_at DateTime
   created_at DateTime @default(now())
-  
-  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id], map: "RefreshToken_user_id_fkey")
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
 }

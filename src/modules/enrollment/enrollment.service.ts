@@ -95,9 +95,9 @@ export class EnrollmentService {
             },
         });
 
-        if (totalVideos === 0) return { progressPercentage: 0 };
+        if (totalVideos === 0) return { progressPercentage: 0, completed_video_ids: [] };
 
-        const completedVideos = await prisma.videoProgress.count({
+        const completedProgress = await prisma.videoProgress.findMany({
             where: {
                 user_id: userId,
                 is_completed: true,
@@ -107,14 +107,19 @@ export class EnrollmentService {
                     },
                 },
             },
+            select: {
+                video_id: true,
+            },
         });
 
-        const progressPercentage = Math.round((completedVideos / totalVideos) * 100);
+        const completed_video_ids = completedProgress.map(p => p.video_id);
+        const progressPercentage = Math.round((completed_video_ids.length / totalVideos) * 100);
 
         return {
             totalVideos,
-            completedVideos,
+            completedVideos: completed_video_ids.length,
             progressPercentage,
+            completed_video_ids,
         };
     }
 }

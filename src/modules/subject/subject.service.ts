@@ -1,17 +1,72 @@
 import { prisma } from '../../config/db';
-import { CreateSubjectInput, CreateSectionInput, CreateVideoInput } from './subject.schema';
+import { CreateSubjectInput, CreateSectionInput, CreateVideoInput, GetSubjectsQueryInput } from './subject.schema';
 
 export class SubjectService {
-    static async createSubject(data: CreateSubjectInput) {
+    static async createSubject(data: CreateSubjectInput & { instructor_id: string }) {
         return prisma.subject.create({
             data,
         });
     }
 
-    static async getAllSubjects() {
-        return prisma.subject.findMany({
-            orderBy: { created_at: 'desc' },
+    static async getAllSubjects(query: GetSubjectsQueryInput) {
+        const { search, category, page = 1, limit = 10, sortBy = 'newest' } = query;
+        const skip = (page - 1) * limit;
+
+        const where: any = { is_published: true };
+        if (search) {
+            where.OR = [
+                { title: { contains: search } },
+                { description: { contains: search } },
+            ];
+        }
+        if (category) {
+            where.category = category;
+        }
+
+        let orderBy: any = { created_at: 'desc' };
+        if (sortBy === 'oldest') orderBy = { created_at: 'asc' };
+        if (sortBy === 'alphabetical') orderBy = { title: 'asc' };
+
+        const [subjects, total] = await Promise.all([
+            prisma.subject.findMany({
+                where,
+                take: limit,
+                skip,
+                orderBy,
+                include: {
+                    instructor: {
+                        select: {
+                            id: true,
+                            email: true,
+                        }
+                    },
+                    reviews: {
+                        select: { rating: true }
+                    }
+                }
+            }),
+            prisma.subject.count({ where }),
+        ]);
+
+        const subjectsWithRating = (subjects as any[]).map(s => {
+            const avgRating = s.reviews.length > 0
+                ? s.reviews.reduce((acc: number, r: any) => acc + r.rating, 0) / s.reviews.length
+                : 0;
+            const { reviews, ...subjectData } = s;
+            return {
+                ...subjectData,
+                averageRating: Number(avgRating.toFixed(1)),
+                reviewCount: s.reviews.length
+            };
         });
+
+        return {
+            subjects: subjectsWithRating,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit),
+        };
     }
 
     static async createSection(subjectId: string, data: CreateSectionInput) {

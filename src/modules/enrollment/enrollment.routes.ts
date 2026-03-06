@@ -8,9 +8,10 @@ const router = Router();
 
 router.use(authMiddleware);
 
-router.post('/:subjectId', validate(enrollSchema), EnrollmentController.enroll);
+// Static routes MUST come before parameterized routes
 router.get('/my-subjects', EnrollmentController.getMySubjects);
 router.post('/progress/:videoId', validate(updateProgressSchema), EnrollmentController.updateProgress);
 router.get('/progress/:subjectId', validate(getProgressSchema), EnrollmentController.getSubjectProgress);
+router.post('/:subjectId', validate(enrollSchema), EnrollmentController.enroll);
 
 export default router;

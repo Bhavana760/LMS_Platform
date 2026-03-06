@@ -7,22 +7,22 @@ import {
     createSubjectSchema,
     createSectionSchema,
     createVideoSchema,
-    getSubjectSchema
+    getSubjectSchema,
+    getSubjectsQuerySchema
 } from './subject.schema';
 
 const router = Router();
 
-// Public for all authenticated users
-router.use(authMiddleware);
-
-router.get('/', SubjectController.getAllSubjects);
+// Public routes
+router.get('/', validate(getSubjectsQuerySchema), SubjectController.getAllSubjects);
 router.get('/:subjectId', validate(getSubjectSchema), SubjectController.getSubjectStructure);
 
-// ADMIN only routes
-router.use(checkRole(['ADMIN']));
+// Protected routes
+router.use(authMiddleware);
 
-router.post('/', validate(createSubjectSchema), SubjectController.createSubject);
-router.post('/:subjectId/sections', validate(createSectionSchema), SubjectController.createSection);
-router.post('/sections/:sectionId/videos', validate(createVideoSchema), SubjectController.createVideo);
+// Instructor/Admin routes
+router.post('/', checkRole(['ADMIN', 'INSTRUCTOR']), validate(createSubjectSchema), SubjectController.createSubject);
+router.post('/:subjectId/sections', checkRole(['ADMIN', 'INSTRUCTOR']), validate(createSectionSchema), SubjectController.createSection);
+router.post('/sections/:sectionId/videos', checkRole(['ADMIN', 'INSTRUCTOR']), validate(createVideoSchema), SubjectController.createVideo);
 
 export default router;
